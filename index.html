@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>라이브 채팅 닉네임 검색</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,'Pretendard','Segoe UI',sans-serif;background:#eee;display:flex;justify-content:center;padding:20px 12px;min-height:100vh}
+
+.phone{width:100%;max-width:400px;height:820px;background:#fff;border-radius:20px;box-shadow:0 8px 40px rgba(0,0,0,0.1);display:flex;flex-direction:column;overflow:hidden}
+
+/* === TAB BAR === */
+.tabs{display:flex;align-items:center;padding:14px 14px 0;border-bottom:1px solid #f0f0f0;flex-shrink:0}
+.tab{font-size:14px;font-weight:600;color:#bbb;padding-bottom:11px;cursor:pointer;position:relative;margin-right:18px}
+.tab.on{color:#222}
+.tab.on::after{content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:#222;border-radius:1px}
+.tabs .right{margin-left:auto;display:flex;gap:5px;padding-bottom:11px}
+.ib{width:32px;height:32px;border-radius:8px;border:1px solid #eaeaea;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#999;transition:all .15s;font-size:11px;font-weight:500}
+.ib:hover{background:#f7f7f7}
+.ib.act{background:#EEF4FF;border-color:#c5d9f7;color:#3B82F6}
+
+/* === SEARCH BAR (slides in below tabs) === */
+.search-bar{display:none;padding:8px 14px;border-bottom:1px solid #f0f0f0;flex-shrink:0;gap:8px;align-items:center}
+.search-bar.open{display:flex}
+.sf{flex:1;display:flex;align-items:center;gap:6px;background:#f5f5f5;border-radius:10px;padding:0 10px;height:38px;border:1.5px solid transparent;transition:border .15s}
+.sf.fc{border-color:#3B82F6;background:#fff}
+.sf svg{flex-shrink:0;color:#aaa;width:15px;height:15px}
+.sf input{border:none;background:transparent;flex:1;font-size:13px;color:#222;outline:none;font-family:inherit}
+.sf input::placeholder{color:#bbb}
+.sf .x{width:18px;height:18px;border-radius:50%;background:#ccc;border:none;color:#fff;font-size:10px;cursor:pointer;display:none;align-items:center;justify-content:center;padding:0;flex-shrink:0}
+.sf .x.on{display:flex}
+
+/* === FILTER ACTIVE STRIP === */
+.filter-strip{display:none;padding:8px 14px;background:#F8FAFF;border-bottom:1px solid #e8edf5;flex-shrink:0;align-items:center;gap:8px}
+.filter-strip.on{display:flex}
+.fs-avatar{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0}
+.fs-info{flex:1;min-width:0}
+.fs-name{font-size:12.5px;font-weight:600;color:#222}
+.fs-count{font-size:11px;color:#888}
+.fs-close{width:26px;height:26px;border-radius:8px;border:1px solid #dde3f0;background:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;color:#888;font-size:11px;flex-shrink:0}
+.fs-close:hover{background:#f0f0f0}
+
+/* === AUTOCOMPLETE DROPDOWN === */
+.ac{display:none;position:absolute;left:0;right:0;top:0;background:#fff;border-bottom:1px solid #eee;z-index:5;max-height:260px;overflow-y:auto;box-shadow:0 4px 16px rgba(0,0,0,0.06)}
+.ac.on{display:block}
+.ac-title{padding:8px 14px 4px;font-size:10.5px;font-weight:600;color:#aaa;letter-spacing:.3px}
+.ac-item{display:flex;align-items:center;gap:8px;padding:8px 14px;cursor:pointer;transition:background .1s}
+.ac-item:hover{background:#f7f9ff}
+.ac-av{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:600;flex-shrink:0}
+.ac-name{font-size:13px;font-weight:500;color:#222;flex:1}
+.ac-name mark{background:none;color:#3B82F6;font-weight:600}
+.ac-badge{font-size:9px;padding:1.5px 6px;border-radius:3px;font-weight:500}
+.ac-cnt{font-size:10.5px;color:#bbb}
+
+/* === LIVE CHAT AREA === */
+.chat-wrap{flex:1;overflow:hidden;position:relative;display:flex;flex-direction:column}
+.chat{flex:1;overflow-y:auto;padding:6px 0;scroll-behavior:smooth}
+.chat::-webkit-scrollbar{width:3px}
+.chat::-webkit-scrollbar-thumb{background:#ddd;border-radius:2px}
+
+/* Live indicator */
+.live-dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:#EF4444;margin-right:4px;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+.cm{padding:4px 14px;line-height:1.5;transition:opacity .2s}
+.cm .nick{font-size:12.5px;font-weight:600;cursor:pointer;margin-right:4px}
+.cm .nick:hover{text-decoration:underline}
+.cm .msg{font-size:13px;color:#444}
+.cm .ts{font-size:10px;color:#ccc;margin-left:4px}
+.cm .badge-sm{font-size:8.5px;padding:1px 4px;border-radius:3px;font-weight:500;margin-right:3px;vertical-align:1px}
+
+/* System message */
+.sys{padding:6px 14px;font-size:11px;color:#aaa;text-align:center}
+
+/* === BOTTOM INPUT === */
+.bottom{padding:10px 14px;border-top:1px solid #f0f0f0;display:flex;align-items:center;gap:8px;flex-shrink:0;background:#fff}
+.bottom .mgr{height:34px;padding:0 12px;border-radius:8px;border:1px solid #e8e8e8;background:#fff;font-size:11px;color:#666;cursor:pointer;font-family:inherit;font-weight:500;white-space:nowrap}
+.bottom input{flex:1;height:38px;border-radius:10px;border:1px solid #e8e8e8;padding:0 12px;font-size:12.5px;color:#aaa;background:#fafafa;font-family:inherit}
+.bottom .send{width:34px;height:34px;border-radius:50%;background:#f0f0f0;border:none;display:flex;align-items:center;justify-content:center;color:#bbb;flex-shrink:0}
+
+/* Scroll to bottom button */
+.scroll-btn{display:none;position:absolute;bottom:8px;right:14px;width:34px;height:34px;border-radius:50%;background:#fff;border:1px solid #e0e0e0;box-shadow:0 2px 8px rgba(0,0,0,0.08);cursor:pointer;align-items:center;justify-content:center;z-index:3;color:#888}
+.scroll-btn.on{display:flex}
+
+/* New msg in filter mode indicator */
+.new-msg-bar{display:none;padding:6px 14px;background:#EEF4FF;text-align:center;font-size:11.5px;color:#3B82F6;cursor:pointer;flex-shrink:0;font-weight:500}
+.new-msg-bar.on{display:block}
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="tabs">
+    <span class="tab on">채팅</span>
+    <span class="tab">공지</span>
+    <span class="tab">Q&A</span>
+    <span class="tab">FAQ</span>
+    <div class="right">
+      <button class="ib" id="searchBtn" title="검색"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></button>
+      <button class="ib">편집</button>
+    </div>
+  </div>
+
+  <div class="search-bar" id="searchBar">
+    <div class="sf" id="sf">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+      <input type="text" id="si" placeholder="닉네임 검색" autocomplete="off">
+      <button class="x" id="clearBtn">✕</button>
+    </div>
+  </div>
+
+  <div class="filter-strip" id="filterStrip">
+    <div class="fs-avatar" id="fsAvatar"></div>
+    <div class="fs-info">
+      <span class="fs-name" id="fsName"></span>
+      <span class="fs-count" id="fsCount"></span>
+    </div>
+    <button class="fs-close" id="fsClose">✕</button>
+  </div>
+
+  <div class="chat-wrap">
+    <div class="ac" id="ac"></div>
+    <div class="chat" id="chat"></div>
+    <button class="scroll-btn" id="scrollBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg></button>
+  </div>
+
+  <div class="new-msg-bar" id="newBar"></div>
+
+  <div class="bottom">
+    <button class="mgr">채팅 관리</button>
+    <input placeholder="메세지를 입력하세요" disabled>
+    <button class="send"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 19V5m-7 7 7-7 7 7"/></svg></button>
+  </div>
+</div>
+
+<script>
+/* === DATA === */
+var U=[
+  {n:"치즈치즈",b:"구매자",bc:"#3B82F6",bb:"#EEF4FF",bg:"#EEEDFE",c:"#534AB7"},
+  {n:"민수킴",b:null,bg:"#E1F5EE",c:"#0F6E56"},
+  {n:"하늘이",b:"VIP",bc:"#DB2777",bb:"#FDF2F8",bg:"#FAECE7",c:"#993C1D"},
+  {n:"준영파크",b:null,bg:"#E6F1FB",c:"#185FA5"},
+  {n:"소윤최",b:null,bg:"#EEEDFE",c:"#534AB7"},
+  {n:"도윤이",b:null,bg:"#FEF3C7",c:"#92400E"},
+  {n:"서준박",b:null,bg:"#E6F1FB",c:"#185FA5"},
+  {n:"유나리",b:"VIP",bc:"#DB2777",bb:"#FDF2F8",bg:"#FBEAF0",c:"#993556"},
+  {n:"별빛캣",b:null,bg:"#F0FDF4",c:"#166534"},
+  {n:"찐빵",b:"구매자",bc:"#3B82F6",bb:"#EEF4FF",bg:"#FEF3C7",c:"#92400E"}
+];
+var MSGS=[
+  "한정 특가 판매 주문 성공!","배송 언제 출발하나요?","교환 신청 가능한가요?",
+  "사이즈 교환 접수 확인 부탁드려요","색상 교환 가능 여부 문의","이전 주문 잘 받았습니다 감사해요",
+  "재입고 알림 아직 안 왔어요","결제 완료! 주문 확인 부탁요","상품 너무 좋았어요 추천합니다",
+  "반품 접수 방법 알려주세요","다음 특가 일정 궁금합니다","포인트 적립 확인 부탁드려요",
+  "품절 상품 재입고 언제쯤?","택배 송장번호 알려주세요","주문 색상이 다른 것 같아요",
+  "적립금 사용법이 궁금해요","오늘 라이브 특가 있나요?","구매 인증합니다!",
+  "혹시 세트 할인 있어요?","사이즈 추천 부탁드려요","이거 리뷰 보고 왔어요",
+  "가격이 너무 착해요","빠른 배송 감사합니다","색상 실물이 더 이쁘네요",
+  "재구매합니다 역시 좋아요","품절되기 전에 득템!","친구한테도 추천했어요",
+  "오늘 할인 얼마나 하나요?","스트리머님 추천 믿어요","다음에도 라이브 해주세요"
+];
+
+var chatEl=document.getElementById("chat");
+var acEl=document.getElementById("ac");
+var si=document.getElementById("si");
+var sfEl=document.getElementById("sf");
+var searchBar=document.getElementById("searchBar");
+var searchBtn=document.getElementById("searchBtn");
+var clearBtn=document.getElementById("clearBtn");
+var filterStrip=document.getElementById("filterStrip");
+var scrollBtn=document.getElementById("scrollBtn");
+var newBar=document.getElementById("newBar");
+
+var allMsgs=[];
+var filterUser=null;
+var newCount=0;
+var isAtBottom=true;
+var searchOpen=false;
+
+/* Time helper */
+function now(){
+  var d=new Date();
+  var h=d.getHours(),m=d.getMinutes(),s=d.getSeconds();
+  var ampm=h>=12?"오후":"오전";
+  h=h%12||12;
+  return ampm+" "+h+":"+(m<10?"0":"")+m+":"+(s<10?"0":"")+s;
+}
+
+/* Badge HTML */
+function badge(u,size){
+  if(!u.b)return "";
+  var fs=size==="sm"?'font-size:8.5px;padding:1px 4px':'font-size:9px;padding:1.5px 6px';
+  return '<span class="'+(size==="sm"?"badge-sm":"ac-badge")+'" style="background:'+u.bb+';color:'+u.bc+';'+fs+'">'+u.b+'</span>';
+}
+
+/* Render a single chat message */
+function renderMsg(m){
+  var u=U[m.uid];
+  var div=document.createElement("div");
+  div.className="cm";
+  div.setAttribute("data-uid",m.uid);
+  div.innerHTML=badge(u,"sm")+
+    '<span class="nick" style="color:'+u.c+'" data-uid="'+m.uid+'">'+u.n+'</span>'+
+    '<span class="msg">'+m.text+'</span>'+
+    '<span class="ts">'+m.time+'</span>';
+  return div;
+}
+
+/* Add message to chat */
+function addMsg(m){
+  allMsgs.push(m);
+  if(filterUser!==null){
+    if(m.uid===filterUser){
+      chatEl.appendChild(renderMsg(m));
+      scrollToBottom();
+    } else {
+      newCount++;
+      if(newCount>0){
+        newBar.textContent="전체 채팅 +"+newCount+"개의 새 메시지";
+        newBar.classList.add("on");
+      }
+    }
+  } else {
+    chatEl.appendChild(renderMsg(m));
+    if(isAtBottom) scrollToBottom();
+  }
+}
+
+/* Initial chat fill */
+function initChat(){
+  for(var i=0;i<25;i++){
+    var uid=Math.floor(Math.random()*U.length);
+    var msg=MSGS[Math.floor(Math.random()*MSGS.length)];
+    allMsgs.push({uid:uid,text:msg,time:now()});
+  }
+  renderAll();
+  scrollToBottom();
+}
+
+function renderAll(){
+  chatEl.innerHTML="";
+  var list=filterUser!==null ? allMsgs.filter(function(m){return m.uid===filterUser}) : allMsgs;
+  list.forEach(function(m){
+    chatEl.appendChild(renderMsg(m));
+  });
+}
+
+function scrollToBottom(){
+  requestAnimationFrame(function(){chatEl.scrollTop=chatEl.scrollHeight});
+}
+
+/* Live message simulation */
+function liveMsg(){
+  var uid=Math.floor(Math.random()*U.length);
+  var msg=MSGS[Math.floor(Math.random()*MSGS.length)];
+  addMsg({uid:uid,text:msg,time:now()});
+}
+setInterval(liveMsg,2200);
+
+/* Scroll detection */
+chatEl.addEventListener("scroll",function(){
+  var gap=chatEl.scrollHeight-chatEl.scrollTop-chatEl.clientHeight;
+  isAtBottom=gap<40;
+  scrollBtn.classList.toggle("on",!isAtBottom);
+});
+scrollBtn.addEventListener("click",scrollToBottom);
+
+/* === SEARCH === */
+searchBtn.addEventListener("click",function(){
+  searchOpen=!searchOpen;
+  searchBar.classList.toggle("open",searchOpen);
+  searchBtn.classList.toggle("act",searchOpen);
+  if(searchOpen){
+    si.focus();
+  } else {
+    si.value="";
+    acEl.classList.remove("on");
+    clearBtn.classList.remove("on");
+    clearFilter();
+  }
+});
+
+si.addEventListener("focus",function(){sfEl.classList.add("fc")});
+si.addEventListener("blur",function(){
+  sfEl.classList.remove("fc");
+  setTimeout(function(){acEl.classList.remove("on")},200);
+});
+
+si.addEventListener("input",function(){
+  var v=si.value.trim();
+  clearBtn.classList.toggle("on",v.length>0);
+  if(v.length>0) showAC(v); else acEl.classList.remove("on");
+});
+
+si.addEventListener("keydown",function(e){
+  if(e.key==="Enter"){
+    e.preventDefault();
+    var v=si.value.trim().toLowerCase();
+    if(!v)return;
+    var m=U.filter(function(u){return u.n.toLowerCase().indexOf(v)!==-1});
+    if(m.length>=1) applyFilter(U.indexOf(m[0]));
+    acEl.classList.remove("on");
+  }
+});
+
+clearBtn.addEventListener("click",function(){
+  si.value="";clearBtn.classList.remove("on");
+  acEl.classList.remove("on");
+  clearFilter();
+  si.focus();
+});
+
+/* Autocomplete */
+function showAC(q){
+  var ql=q.toLowerCase();
+  var matched=[];
+  U.forEach(function(u,i){
+    if(u.n.toLowerCase().indexOf(ql)!==-1){
+      var cnt=allMsgs.filter(function(m){return m.uid===i}).length;
+      matched.push({u:u,idx:i,cnt:cnt});
+    }
+  });
+  if(!matched.length){acEl.classList.remove("on");return;}
+  var html='<div class="ac-title">닉네임 검색</div>';
+  matched.forEach(function(item){
+    var re=new RegExp("("+q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+")","gi");
+    var hl=item.u.n.replace(re,"<mark>$1</mark>");
+    html+='<div class="ac-item" data-idx="'+item.idx+'">'+
+      '<div class="ac-av" style="background:'+item.u.bg+';color:'+item.u.c+'">'+item.u.n.charAt(0)+'</div>'+
+      '<span class="ac-name">'+hl+' '+badge(item.u,"")+'</span>'+
+      '<span class="ac-cnt">'+item.cnt+'건</span></div>';
+  });
+  acEl.innerHTML=html;
+  acEl.classList.add("on");
+  acEl.querySelectorAll(".ac-item").forEach(function(el){
+    el.addEventListener("mousedown",function(e){
+      e.preventDefault();
+      applyFilter(parseInt(el.getAttribute("data-idx")));
+      acEl.classList.remove("on");
+    });
+  });
+}
+
+/* Apply nickname filter */
+function applyFilter(uid){
+  filterUser=uid;
+  newCount=0;
+  var u=U[uid];
+  si.value=u.n;
+  clearBtn.classList.add("on");
+
+  document.getElementById("fsAvatar").style.background=u.bg;
+  document.getElementById("fsAvatar").style.color=u.c;
+  document.getElementById("fsAvatar").textContent=u.n.charAt(0);
+  var cnt=allMsgs.filter(function(m){return m.uid===uid}).length;
+  document.getElementById("fsName").innerHTML=u.n+" "+badge(u,"sm");
+  document.getElementById("fsCount").textContent="메시지 "+cnt+"건";
+  filterStrip.classList.add("on");
+  newBar.classList.remove("on");
+
+  renderAll();
+  scrollToBottom();
+}
+
+/* Clear filter */
+function clearFilter(){
+  filterUser=null;
+  newCount=0;
+  filterStrip.classList.remove("on");
+  newBar.classList.remove("on");
+  renderAll();
+  scrollToBottom();
+}
+
+document.getElementById("fsClose").addEventListener("click",function(){
+  si.value="";clearBtn.classList.remove("on");
+  clearFilter();
+});
+
+newBar.addEventListener("click",function(){
+  si.value="";clearBtn.classList.remove("on");
+  clearFilter();
+});
+
+/* Click nickname in chat to filter */
+chatEl.addEventListener("click",function(e){
+  var nick=e.target.closest(".nick");
+  if(!nick)return;
+  var uid=parseInt(nick.getAttribute("data-uid"));
+  if(!searchOpen){
+    searchOpen=true;
+    searchBar.classList.add("open");
+    searchBtn.classList.add("act");
+  }
+  applyFilter(uid);
+  acEl.classList.remove("on");
+});
+
+/* Init */
+initChat();
+</script>
+</body>
+</html>
